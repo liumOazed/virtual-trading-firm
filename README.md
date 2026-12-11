@@ -16,7 +16,7 @@
 
 Every evening after the US close, `run_live.py` scores 16 tickers, decides exits and entries, and places paper orders on Alpaca. This traces `8_live_trading/live_engine.py` as it stands on main today.
 
-> **Changing Oct 31:** PR #1 swaps the anchor QQQ for NVDA. After it merges, the anchors that bypass the regime gate and get re-bought on a bull flip are AAPL and NVDA. Details are in [What PR #1 changes on Oct 31](#what-pr-1-changes-on-oct-31) below.
+> **Original allocation restored (Dec 2026):** the anchors that bypass the regime gate and get re-bought on a bull flip are AAPL and QQQ, NVDA is an ordinary hardware-sector ticker bought only when its proba clears the hardware buy line, and hardware trades only in Bull-Trending. Both Oct 31 changes (PR #1 NVDA anchor, PR #3 hardware in Bull-Stable) are undone. See [Back to the original allocation](#back-to-the-original-allocation) below.
 
 ```mermaid
 flowchart TD
@@ -88,7 +88,7 @@ Exits and entries are evaluated separately: a held position can be sold even whe
 | Regime        | Sectors that can buy  | Tickers through the gate                          | Buy line (no sector model) | Position size |
 | ------------- | --------------------- | ------------------------------------------------- | -------------------------- | ------------- |
 | Bull-Trending | hardware, autos, gold | NVDA, AVGO, TSM, RACE, GLD (+TSLA via Strategy A) | 0.50                       | 18%           |
-| Bull-Stable   | hypercloud, hardware, gold | MSFT, GOOGL, AMZN, META, NVDA, AVGO, TSM, GLD | 0.52                       | 12%           |
+| Bull-Stable   | hypercloud, gold      | MSFT, GOOGL, AMZN, META, GLD                      | 0.52                       | 12%           |
 | Bear-Stable   | defensive, gold       | XOM, CVX, PG, WMT, GLD                            | 0.58                       | 10%           |
 | Bear-Stress   | defensive, gold       | XOM, CVX, PG, WMT, GLD                            | 0.58                       | 8%            |
 
@@ -107,6 +107,10 @@ The comment at the top of `sector_signal_engine.py` lists older lines (0.38, 0.3
 #### What PR #1 changes on Oct 31
 
 The anchor set becomes **AAPL and NVDA**, in both the regime gate and the bull-flip re-entry. NVDA also leaves the hardware sector, so it will be scored only by the global model and bought against the regime buy line (0.50 / 0.52 / 0.58) in any regime, rather than only in Bull-Trending and Bull-Stable at 0.52. QQQ stays in the ticker list but belongs to no sector and is no longer an anchor, so the engine will never buy it. If QQQ is held on the day of the merge, it can still be sold through the 0.45 global sell line.
+
+#### Back to the original allocation
+
+Both Oct 31 changes are undone, so the engine trades exactly as it did before them. The anchors are **AAPL and QQQ** again, in both the regime gate and the bull-flip re-entry (22% / 24% of equity each, no score check). NVDA rejoins the hardware sector: it is scored by the hardware model and bought only when that proba beats 0.52 while hardware is active, at the regime position size like any other sector ticker. It is never force-bought on a bull flip. Hardware is active only in Bull-Trending again (the one-month Bull-Stable test from PR #3 has ended). Held hardware positions, NVDA included, are kept and still exit through the hardware sell line (0.416).
 
 
 ## Current State (June 2026)
@@ -316,9 +320,9 @@ The production layer added since going live on Alpaca:
 | Bull-Stable                 | hypercloud, gold      | MSFT, GOOGL, AMZN, META, GLD     |
 | Bear-Trending/Stable/Stress | defensive             | XOM, CVX, PG, WMT                |
 
-Anchors (AAPL, NVDA) bypass the gate and use the global model in all regimes.
+Anchors (AAPL, QQQ) bypass the gate and use the global model in all regimes.
 
-From Oct 31, 2026, hardware is also active in Bull-Stable as a one-month test, so its tickers pass the gate there too.
+The Oct 31, 2026 one-month test that made hardware active in Bull-Stable has ended.
 
 ---
 

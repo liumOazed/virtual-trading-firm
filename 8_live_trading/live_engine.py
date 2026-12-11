@@ -48,6 +48,12 @@ sys.path.insert(0, os.path.join(ROOT, "8_live_trading"))
 from alpaca_client import AlpacaClient, TICKERS
 from live_data_feed import LiveDataFeed, LIVE_PKL, BACKTEST_PKL
 
+# ── Anchors (original allocation) ────────────────────────────────────────
+# AAPL + QQQ bypass the regime gate and are re-bought on a Bear->Bull flip.
+# NVDA is an ordinary hardware-sector ticker: bought only when its sector
+# proba clears the hardware buy line while hardware is active.
+ANCHORS = ("AAPL", "QQQ")
+
 LIVE_DIR      = os.path.join(ROOT, "8_live_trading", "data")
 LIVE_TRADE_LOG= os.path.join(LIVE_DIR, "live_trade_log.csv")
 LIVE_EQUITY   = os.path.join(LIVE_DIR, "live_equity_curve.csv")
@@ -283,6 +289,9 @@ class PositionReconciler:
 
             if self.verbose:
                 print(f"  → BUY {ticker}: ${notional:,.0f} notional")
+
+            # One buy per ticker per run, even if two signals name it.
+            pending.add(ticker)
 
             if not dry_run:
                 order = self.client.place_order(
@@ -693,6 +702,7 @@ class LiveEngine:
         signals     = []
         today_str   = ny_today().strftime("%Y-%m-%d")
         _hold_state = _load_hold_state()   # safe default; overwritten inside try
+        anchors     = ANCHORS
 
         try:
             # Load live price data
@@ -829,7 +839,6 @@ class LiveEngine:
                     print(f"      [dbg] {ticker:5} EXCEPTION: {e}")
 
             # ── STEP 5: Regime gate ────────────────────────────────────
-            anchors        = {"AAPL", "NVDA"}
             active_sectors = REGIME_TO_SECTORS.get(regime, [])
 
             filtered: Dict[str, float] = {}
@@ -928,8 +937,14 @@ class LiveEngine:
             if _just_flipped_bull:
                 bear_was_short = _state.get("bear_duration_bars", 99) <= 30
                 anchor_size = 0.24 if bear_was_short else 0.22
-                for anchor in ("AAPL", "NVDA"):
+                for anchor in anchors:
                     if anchor not in held:
+                        # The anchor may already have a proba BUY from STEP 7
+                        # today; the re-entry replaces it so only one order
+                        # goes out for it.
+                        signals[:] = [s for s in signals
+                                      if not (s["ticker"] == anchor
+                                              and s["action"] == "BUY")]
                         signals.append({
                             "date":       today_str,
                             "ticker":     anchor,
