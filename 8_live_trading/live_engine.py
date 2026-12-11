@@ -290,6 +290,9 @@ class PositionReconciler:
             if self.verbose:
                 print(f"  → BUY {ticker}: ${notional:,.0f} notional")
 
+            # One buy per ticker per run, even if two signals name it.
+            pending.add(ticker)
+
             if not dry_run:
                 order = self.client.place_order(
                     ticker   = ticker,
@@ -936,6 +939,12 @@ class LiveEngine:
                 anchor_size = 0.24 if bear_was_short else 0.22
                 for anchor in anchors:
                     if anchor not in held:
+                        # The anchor may already have a proba BUY from STEP 7
+                        # today; the re-entry replaces it so only one order
+                        # goes out for it.
+                        signals[:] = [s for s in signals
+                                      if not (s["ticker"] == anchor
+                                              and s["action"] == "BUY")]
                         signals.append({
                             "date":       today_str,
                             "ticker":     anchor,
