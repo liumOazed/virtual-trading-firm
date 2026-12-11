@@ -32,21 +32,6 @@ import shutil
 import traceback
 from datetime import datetime, date
 from market_clock import ny_today, trading_date   # New York date, never local
-
-# ── Anchor policy ────────────────────────────────────────────────────────
-# Until Nov 30, 2026 (NY date) the anchors are AAPL + NVDA (PR #1). From
-# Dec 1, 2026 the engine returns to the original allocation: AAPL + QQQ are
-# the anchors (bypass the regime gate, re-bought on a Bear->Bull flip), and
-# NVDA is an ordinary hardware-sector ticker that is bought only when its
-# sector proba clears the hardware buy line while hardware is active.
-ORIGINAL_ALLOCATION_FROM = date(2026, 12, 1)
-
-
-def anchors_for(day: date) -> tuple:
-    """Anchor tickers in force on a given New York date."""
-    if day >= ORIGINAL_ALLOCATION_FROM:
-        return ("AAPL", "QQQ")
-    return ("AAPL", "NVDA")
 from typing import Dict, List, Optional
 
 import time
@@ -62,6 +47,12 @@ sys.path.insert(0, os.path.join(ROOT, "8_live_trading"))
 
 from alpaca_client import AlpacaClient, TICKERS
 from live_data_feed import LiveDataFeed, LIVE_PKL, BACKTEST_PKL
+
+# ── Anchors (original allocation) ────────────────────────────────────────
+# AAPL + QQQ bypass the regime gate and are re-bought on a Bear->Bull flip.
+# NVDA is an ordinary hardware-sector ticker: bought only when its sector
+# proba clears the hardware buy line while hardware is active.
+ANCHORS = ("AAPL", "QQQ")
 
 LIVE_DIR      = os.path.join(ROOT, "8_live_trading", "data")
 LIVE_TRADE_LOG= os.path.join(LIVE_DIR, "live_trade_log.csv")
@@ -708,8 +699,7 @@ class LiveEngine:
         signals     = []
         today_str   = ny_today().strftime("%Y-%m-%d")
         _hold_state = _load_hold_state()   # safe default; overwritten inside try
-        anchors     = anchors_for(ny_today())
-        print(f"      Anchors: {', '.join(anchors)}")
+        anchors     = ANCHORS
 
         try:
             # Load live price data
@@ -812,8 +802,6 @@ class LiveEngine:
             # ── STEP 4: Sector engine overwrites where active ──────────
             sector_thresholds: Dict[str, float] = {}
             for ticker in TICKERS:
-                if ticker in anchors:
-                    continue   # anchors always use the global score
                 try:
                     sig = self._sector_engine.get_signals(
                         ticker, last_bar_date, regime,

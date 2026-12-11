@@ -14,7 +14,7 @@ Sector → PKL → Tickers → Native threshold:
 
 HMM regime → sector deployment (Option A gating):
   Bull-Trending → Hardware + Autos
-  Bull-Stable   → Hypercloud + Hardware
+  Bull-Stable   → Hypercloud
   Bear-Stress   → Defensive
   Bear-Stable   → Defensive
 
@@ -58,7 +58,7 @@ SECTOR_REGISTRY = {
         "pkl":             "4_signals/models/hardware_model.pkl",
         "tickers":         ["NVDA", "AVGO", "ASML", "AMD", "TSM"],
         "native_threshold": 0.52,
-        "deploy_regimes":  ["Bull-Trending", "Bull-Stable"],
+        "deploy_regimes":  ["Bull-Trending"],
     },
     "hypercloud": {
         "name":            "Hypercloud",
@@ -93,7 +93,7 @@ SECTOR_REGISTRY = {
 # HMM regime → active sectors mapping (Option A gating)
 REGIME_TO_SECTORS = {
     "Bull-Trending": ["hardware", "autos", "gold"],
-    "Bull-Stable":   ["hypercloud", "hardware", "gold"],
+    "Bull-Stable":   ["hypercloud", "gold"],
     "Bear-Stress":   ["defensive", "gold"],
     "Bear-Stable":   ["defensive", "gold"],
 }
